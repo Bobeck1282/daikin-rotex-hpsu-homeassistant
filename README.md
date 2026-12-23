@@ -4,6 +4,8 @@ Meine Rotex HPSU compact 508 ist von 2012. Sie hat kein WLAN, keine App und takt
 
 Hier steht Schritt für Schritt, wie das geht: vom Stecker auf der Platine bis zum fertigen Dashboard. Alle Dateien liegen dabei.
 
+**Wichtig:** Das betrifft Anlagen **ohne CAN-Bus** (Gen1, Datenzugang über den Servicestecker X10A). Neuere Geräte mit CAN-Bus (Gen2, Bedienteil RoCon) liest man anders aus, siehe Tabelle unten.
+
 ![Dashboard-Karte im Heizbetrieb](images/kombi-karte.png)
 
 *Die Bilder der Karten zeigen Beispielwerte.*

@@ -85,7 +85,7 @@ Im Dezember zähle ich Abtaupausen nicht mehr als Start, im November waren sie n
 - **Parameter 9-04 ließ sich nicht speichern.** Er ist nur in den ersten drei Minuten nach dem Einschalten änderbar.
 - **Falsche Hauptplatine.** Eine neuere A1P aus derselben Baureihe passte mechanisch, lief mit dem alten Außengerät aber nicht sauber.
 - **Brücken an den BSK-Klemmen ohne Wirkung.** Der Solar-Eingang funktioniert erst mit der Zusatzplatine.
-- **Kalibrierung nach Stromausfall weg.** Im ESPHome-Code fehlte `restore_value: true`. Aufgefallen ist es erst Tage später.
+- **Kalibrierung nach Stromausfall weg.** `restore_value: true` reicht beim ESP8266 nicht, es braucht zusätzlich `restore_from_flash: true`. Aufgefallen ist es erst Tage später.
 
 ## Stand der Dateien
 

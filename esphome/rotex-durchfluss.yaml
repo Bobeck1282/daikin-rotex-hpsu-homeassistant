@@ -13,6 +13,8 @@ esphome:
 
 esp8266:
   board: nodemcuv2
+  # Ohne diese Zeile merkt sich der ESP8266 Werte nur bis zum nächsten Stromausfall
+  restore_from_flash: true
 
 logger:
 
@@ -36,7 +38,8 @@ ads1115:
   - address: 0x48 # ADDR an GND
 
 number:
-  # restore_value ist wichtig: Sonst ist die Kalibrierung nach jedem Stromausfall weg.
+  # Nach dem Kalibrieren die gefundenen Werte zusätzlich als initial_value eintragen.
+  # restore_value übersteht einen Stromausfall nur zusammen mit restore_from_flash (siehe oben).
   - platform: template
     name: "VFS Kalibrierung Faktor"
     id: kal_faktor

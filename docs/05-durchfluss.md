@@ -55,7 +55,8 @@ Der Trennverstärker belastet das Signal kaum und trennt die beiden Massen.
    ```
 
    Bei mir: 17,32 und 27,32 am Display, 15,96 und 24,57 in Home Assistant. Das ergibt Faktor 1,161 und Offset −1,2.
-5. Werte in die beiden Kalibrier-Felder eintragen, den ESP neu starten und nachsehen, ob sie noch da sind.
+5. Werte in die beiden Kalibrier-Felder eintragen und zusätzlich in der ESPHome-Datei als `initial_value` hinterlegen.
+6. Mindestens zwei Minuten warten, dann den ESP kurz vom Netzteil trennen. Danach müssen die Werte noch da sein. Ein Neustart per Software reicht als Test nicht.
 
 > [!TIP]
 > Zeigt schon das Rotex-Display einen auffällig niedrigen Durchfluss? Dann ist vielleicht der Sensor verschmutzt. Bei mir lagen braune Ablagerungen auf dem Messflügel. Nach dem Reinigen stieg der Wert im Heizbetrieb deutlich.

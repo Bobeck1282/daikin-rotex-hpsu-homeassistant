@@ -1,0 +1,192 @@
+# ============================================================================
+#  Paket 2: Wärmemenge und COP
+#  Voraussetzung: Pakete 0 und 1
+#  Wärme [kW] = Durchfluss [l/min] / 60 x 4,186 x (Vorlauf - Rücklauf)
+#  Ohne Durchflusssensor wird mit den beiden Ersatzwerten gerechnet: Werte am Rotex-Display ablesen und eintragen.
+# ============================================================================
+
+input_number:
+  rotex_durchfluss_angenommen:
+    name: "Rotex Durchfluss Heizen (Ersatzwert)"
+    min: 5
+    max: 45
+    step: 0.5
+    mode: box
+    unit_of_measurement: "l/min"
+    icon: mdi:water-pump
+  rotex_durchfluss_warmwasser_angenommen:
+    name: "Rotex Durchfluss Warmwasser (Ersatzwert)"
+    min: 5
+    max: 45
+    step: 0.5
+    mode: box
+    unit_of_measurement: "l/min"
+    icon: mdi:water-pump
+
+template:
+  - sensor:
+      - name: "Rotex Wärmeleistung"
+        unique_id: rotex_warmeleistung
+        unit_of_measurement: "kW"
+        device_class: power
+        state_class: measurement
+        availability: "{{ has_value('sensor.espaltherma_outlet_water_temp') and has_value('sensor.espaltherma_inlet_water_temp') and has_value('binary_sensor.rotex_verdichter_lauft') }}"
+        state: >
+          {% set ww = is_state('binary_sensor.rotex_warmwasserbereitung', 'on') %}
+          {% set vl = states('sensor.espaltherma_outlet_water_temp') | float(0) %}
+          {% set rl = states('sensor.espaltherma_inlet_water_temp') | float(0) %}
+          {% set ersatz = states('input_number.rotex_durchfluss_warmwasser_angenommen' if ww else 'input_number.rotex_durchfluss_angenommen') | float(0) %}
+          {% set mess = states('sensor.rotex_durchfluss') | float(0) %}
+          {# Messwert nur, wenn plausibel (>= 5 l/min) #}
+          {% set v = mess if mess >= 5 else ersatz %}
+          {% if not is_state('binary_sensor.rotex_verdichter_lauft', 'on') %}0
+          {% else %}{{ [v / 60 * 4.186 * (vl - rl), 0] | max | round(2) }}{% endif %}
+
+      - name: "Rotex Wärmeleistung Heizen"
+        unique_id: rotex_warmeleistung_heizen
+        unit_of_measurement: "kW"
+        device_class: power
+        state_class: measurement
+        availability: "{{ has_value('sensor.rotex_warmeleistung') }}"
+        state: "{{ 0 if is_state('binary_sensor.rotex_warmwasserbereitung', 'on') else states('sensor.rotex_warmeleistung') | float(0) }}"
+
+      - name: "Rotex Wärmeleistung Warmwasser"
+        unique_id: rotex_warmeleistung_warmwasser
+        unit_of_measurement: "kW"
+        device_class: power
+        state_class: measurement
+        availability: "{{ has_value('sensor.rotex_warmeleistung') }}"
+        state: "{{ states('sensor.rotex_warmeleistung') | float(0) if is_state('binary_sensor.rotex_warmwasserbereitung', 'on') else 0 }}"
+
+      - name: "Rotex Stromaufnahme Heizen"
+        unique_id: rotex_stromaufnahme_heizen
+        unit_of_measurement: "kW"
+        device_class: power
+        state_class: measurement
+        availability: "{{ has_value('sensor.rotex_leistung') }}"
+        state: "{{ 0 if is_state('binary_sensor.rotex_warmwasserbereitung', 'on') else ([states('sensor.rotex_leistung') | float(0), 0] | max / 1000) | round(3) }}"
+
+      - name: "Rotex Stromaufnahme Warmwasser"
+        unique_id: rotex_stromaufnahme_warmwasser
+        unit_of_measurement: "kW"
+        device_class: power
+        state_class: measurement
+        availability: "{{ has_value('sensor.rotex_leistung') }}"
+        state: "{{ ([states('sensor.rotex_leistung') | float(0), 0] | max / 1000) | round(3) if is_state('binary_sensor.rotex_warmwasserbereitung', 'on') else 0 }}"
+
+      # Momentaner COP aus 5-min-Mitteln. Leer in den ersten 5 min nach dem Start, hält den letzten Wert beim Abtauen.
+      - name: "Rotex COP aktuell"
+        unique_id: rotex_cop_aktuell
+        state_class: measurement
+        icon: mdi:gauge
+        state: >
+          {% set f = states.binary_sensor.rotex_verdichter_lauft_ohne_abtauen %}
+          {% set b = states.binary_sensor.rotex_verdichter_lauft %}
+          {% set q = states('sensor.rotex_warmeleistung_5_min') | float(none) %}
+          {% set p = states('sensor.rotex_stromaufnahme_5_min') | float(0) / 1000 %}
+          {% set alt = this.state | float(none) if this is defined else none %}
+          {% if f is none or b is none or f.state != 'on' or (now() - f.last_changed).total_seconds() < 300 %}{{ none }}
+          {% elif b.state != 'on' or (now() - b.last_changed).total_seconds() < 300 or q is none or p < 0.2 %}{{ alt }}
+          {% else %}{{ (q / p) | round(1) }}{% endif %}
+
+      - name: "Rotex COP heute"
+        unique_id: rotex_cop_heute
+        state_class: measurement
+        icon: mdi:gauge
+        state: >
+          {% set q = states('sensor.rotex_warme_heizen_heute') | float(0) + states('sensor.rotex_warme_warmwasser_heute') | float(0) %}
+          {% set p = states('sensor.rotex_strom_heizen_heute') | float(0) + states('sensor.rotex_strom_warmwasser_heute') | float(0) %}
+          {{ (q / p) | round(2) if p >= 0.2 else none }}
+
+      - name: "Rotex COP heute Heizen"
+        unique_id: rotex_cop_heute_heizen
+        state_class: measurement
+        icon: mdi:gauge
+        state: >
+          {% set q = states('sensor.rotex_warme_heizen_heute') | float(0) %}
+          {% set p = states('sensor.rotex_strom_heizen_heute') | float(0) %}
+          {{ (q / p) | round(2) if p >= 0.2 else none }}
+
+      - name: "Rotex COP heute Warmwasser"
+        unique_id: rotex_cop_heute_warmwasser
+        state_class: measurement
+        icon: mdi:gauge
+        state: >
+          {% set q = states('sensor.rotex_warme_warmwasser_heute') | float(0) %}
+          {% set p = states('sensor.rotex_strom_warmwasser_heute') | float(0) %}
+          {{ (q / p) | round(2) if p >= 0.2 else none }}
+
+sensor:
+  - platform: integration
+    name: "Rotex Wärme Heizen gesamt"
+    unique_id: rotex_warme_heizen_gesamt
+    source: sensor.rotex_warmeleistung_heizen
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval: "00:01:00"
+  - platform: integration
+    name: "Rotex Wärme Warmwasser gesamt"
+    unique_id: rotex_warme_warmwasser_gesamt
+    source: sensor.rotex_warmeleistung_warmwasser
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval: "00:01:00"
+  - platform: integration
+    name: "Rotex Strom Heizen gesamt"
+    unique_id: rotex_strom_heizen_gesamt
+    source: sensor.rotex_stromaufnahme_heizen
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval: "00:01:00"
+  - platform: integration
+    name: "Rotex Strom Warmwasser gesamt"
+    unique_id: rotex_strom_warmwasser_gesamt
+    source: sensor.rotex_stromaufnahme_warmwasser
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval: "00:01:00"
+
+  - platform: statistics
+    name: "Rotex Wärmeleistung 5 min"
+    unique_id: rotex_warmeleistung_5_min
+    entity_id: sensor.rotex_warmeleistung
+    state_characteristic: average_step
+    max_age: "00:05:00"
+    sampling_size: 200
+    keep_last_sample: true
+    precision: 2
+  - platform: statistics
+    name: "Rotex Stromaufnahme 5 min"
+    unique_id: rotex_stromaufnahme_5_min
+    entity_id: sensor.rotex_leistung
+    state_characteristic: average_step
+    max_age: "00:05:00"
+    sampling_size: 200
+    keep_last_sample: true
+    precision: 0
+
+utility_meter:
+  rotex_warme_heizen_heute:
+    name: "Rotex Wärme Heizen heute"
+    source: sensor.rotex_warme_heizen_gesamt
+    cycle: daily
+    always_available: true
+  rotex_warme_warmwasser_heute:
+    name: "Rotex Wärme Warmwasser heute"
+    source: sensor.rotex_warme_warmwasser_gesamt
+    cycle: daily
+    always_available: true
+  rotex_strom_heizen_heute:
+    name: "Rotex Strom Heizen heute"
+    source: sensor.rotex_strom_heizen_gesamt
+    cycle: daily
+    always_available: true
+  rotex_strom_warmwasser_heute:
+    name: "Rotex Strom Warmwasser heute"
+    source: sensor.rotex_strom_warmwasser_gesamt
+    cycle: daily
+    always_available: true

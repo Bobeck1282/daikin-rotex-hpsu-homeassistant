@@ -1,0 +1,40 @@
+# ============================================================================
+#  Paket 3: Stromkosten der Wärmepumpe
+#  Voraussetzung: Paket 0 (Leistung und Strompreis)
+# ============================================================================
+
+template:
+  - sensor:
+      - name: "Heizung Kostenrate"
+        unique_id: heizung_kostenrate
+        unit_of_measurement: "EUR/h"
+        state_class: measurement
+        availability: "{{ has_value('sensor.rotex_leistung') and has_value('sensor.rotex_strompreis') }}"
+        state: "{{ (states('sensor.rotex_leistung') | float(0) / 1000 * states('sensor.rotex_strompreis') | float(0)) | round(4) }}"
+
+sensor:
+  - platform: integration
+    name: "Heizung Kosten gesamt"
+    unique_id: heizung_kosten_gesamt
+    source: sensor.heizung_kostenrate
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval: "00:05:00"
+
+utility_meter:
+  heizung_kosten_heute:
+    name: "Heizung Kosten heute"
+    source: sensor.heizung_kosten_gesamt
+    cycle: daily
+    always_available: true
+  heizung_kosten_monat:
+    name: "Heizung Kosten Monat"
+    source: sensor.heizung_kosten_gesamt
+    cycle: monthly
+    always_available: true
+  heizung_kosten_jahr:
+    name: "Heizung Kosten Jahr"
+    source: sensor.heizung_kosten_gesamt
+    cycle: yearly
+    always_available: true

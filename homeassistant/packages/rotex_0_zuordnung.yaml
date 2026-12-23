@@ -1,0 +1,50 @@
+# ============================================================================
+#  Paket 0: Zuordnung – HIER deine eigenen Sensoren eintragen
+#  Alle anderen Pakete und die Karten benutzen nur die Namen aus dieser Datei.
+#  Alles mit  <-- ANPASSEN  auf deine Entitäten ändern.
+# ============================================================================
+
+template:
+  - sensor:
+      # Elektrische Leistung der ganzen Wärmepumpe in Watt (inkl. Heizstab)
+      - name: "Rotex Leistung"
+        unique_id: rotex_leistung
+        unit_of_measurement: "W"
+        device_class: power
+        state_class: measurement
+        availability: "{{ states('sensor.MEIN_STROMZAEHLER_leistung') | is_number }}" # <-- ANPASSEN
+        state: "{{ states('sensor.MEIN_STROMZAEHLER_leistung') | float(0) }}" # <-- ANPASSEN
+
+      # Zählerstand der Wärmepumpe in kWh (steigt immer weiter)
+      - name: "Rotex Stromzähler"
+        unique_id: rotex_stromzaehler
+        unit_of_measurement: "kWh"
+        device_class: energy
+        state_class: total_increasing
+        availability: "{{ states('sensor.MEIN_STROMZAEHLER_energie') | is_number }}" # <-- ANPASSEN
+        state: "{{ states('sensor.MEIN_STROMZAEHLER_energie') | float(0) }}" # <-- ANPASSEN
+
+      # Außentemperatur: eigener Fühler im Schatten. Der Rotex-Fühler ist bei der Gen1 nicht auslesbar.
+      - name: "Rotex Außentemperatur"
+        unique_id: rotex_aussentemperatur
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        availability: "{{ states('sensor.MEIN_AUSSENFUEHLER') | is_number }}" # <-- ANPASSEN
+        state: "{{ states('sensor.MEIN_AUSSENFUEHLER') | float(0) }}" # <-- ANPASSEN
+
+      # Strompreis in EUR/kWh. Fester Tarif: Zahl eintragen (z. B. 0.32).
+      # Dynamischer Tarif: availability und state wie oben auf den Preissensor setzen.
+      - name: "Rotex Strompreis"
+        unique_id: rotex_strompreis
+        unit_of_measurement: "EUR/kWh"
+        state_class: measurement
+        state: "{{ 0.32 }}" # <-- ANPASSEN
+
+  - binary_sensor:
+      # 3-Wege-Ventil steht auf Warmwasser.
+      # ESPAltherma liefert das bereits. Wer das Ventil über ein Koppelrelais abgreift, trägt hier den Shelly-Eingang ein.
+      - name: "Rotex Warmwasserbereitung"
+        unique_id: rotex_warmwasserbereitung
+        availability: "{{ has_value('binary_sensor.espaltherma_priority_to_domestic_water') }}"
+        state: "{{ is_state('binary_sensor.espaltherma_priority_to_domestic_water', 'on') }}"

@@ -1,0 +1,157 @@
+# Ansicht "Heizungsanlage"
+# Einfügen: Dashboard bearbeiten > neue Ansicht > ⋮ > In YAML bearbeiten > Inhalt ersetzen
+# Benötigt: heizung-kombi-card.js und heizung-bilanz-card.js (Ressourcen), mini-graph-card (HACS)
+title: Heizungsanlage
+path: heizungsanlage
+icon: mdi:heat-pump
+type: sections
+max_columns: 3
+sections:
+  # 1. Anlagenschema über die volle Breite
+  - type: grid
+    column_span: 3
+    cards:
+      - type: custom:heizung-kombi-card
+        tank_label: Speichertank 500 l
+        grid_options:
+          columns: full
+          rows: auto
+        # Zeilen ohne Entität weglassen: null blendet den Wert aus
+        # entities:
+        #   flow: null                              # kein Durchflusssensor
+        #   sperre: null                            # keine Warmwasser-Steuerung (Paket 5)
+        #   plan: null
+        #   pause: null                             # keine Mindestpause (Paket 6)
+        #   evu: null
+        #   tap: sensor.MEIN_WASSERZAEHLER_durchfluss
+        #   zirk: switch.MEINE_ZIRKULATIONSPUMPE
+        #   zirkP: sensor.MEINE_ZIRKULATIONSPUMPE_leistung
+        #   anf: switch.MEINE_HEIZANFORDERUNG
+        floors:
+          - name: Obergeschoss
+            rooms:
+              - { name: Bad, climate: climate.bad, valve: switch.ventil_bad } # <-- ANPASSEN
+              - { name: Büro, climate: climate.buero, valve: switch.ventil_buero } # <-- ANPASSEN
+          - name: Erdgeschoss
+            rooms:
+              - { name: Wohnzimmer, climate: climate.wohnzimmer, valve: switch.ventil_wohnzimmer } # <-- ANPASSEN
+              - { name: Küche, climate: climate.kueche, valve: switch.ventil_kueche } # <-- ANPASSEN
+
+  # 2. Tagesbilanz
+  - type: grid
+    column_span: 3
+    cards:
+      - type: custom:heizung-bilanz-card
+        title: Heizungsbilanz – heute und letzte 5 Tage
+        days: 5
+        room_target: 23
+        heater_kw: 9
+        grid_options:
+          columns: full
+          rows: auto
+
+  # 3. Kennzahlen
+  - type: grid
+    cards:
+      - type: heading
+        heading: Verdichter
+        icon: mdi:heat-pump
+      - type: tile
+        entity: sensor.rotex_verdichterstarts_heute
+        name: Starts heute
+        grid_options: { columns: 4 }
+      - type: tile
+        entity: sensor.rotex_verdichterstarts_letzte_stunde
+        name: Starts letzte Std.
+        grid_options: { columns: 4 }
+      - type: tile
+        entity: sensor.rotex_verdichterlaufzeit_heute
+        name: Laufzeit heute
+        grid_options: { columns: 4 }
+      - type: heading
+        heading: Effizienz (COP, gerechnet)
+        heading_style: subtitle
+        icon: mdi:gauge
+      - type: tile
+        entity: sensor.rotex_cop_aktuell
+        name: COP aktuell
+        grid_options: { columns: 4 }
+      - type: tile
+        entity: sensor.rotex_cop_heute_heizen
+        name: COP heute Heizen
+        grid_options: { columns: 4 }
+      - type: tile
+        entity: sensor.rotex_cop_heute_warmwasser
+        name: COP heute Warmwasser
+        grid_options: { columns: 4 }
+
+  # 4. Warmwasser
+  - type: grid
+    cards:
+      - type: heading
+        heading: Warmwasser
+        icon: mdi:shower-head
+      - type: entities
+        state_color: true
+        entities:
+          - entity: sensor.espaltherma_dhw_tank_temp
+            name: Speicher
+          - entity: binary_sensor.rotex_warmwasser_freigabe
+            name: Freigabe
+          - entity: switch.rotex_warmwasser_sperre
+            name: Sperre
+          - entity: schedule.warmwasser
+            name: Zeitfenster
+          - entity: input_boolean.warmwasser_freigabe_manuell
+            name: Manuell freigeben (z. B. Badetag)
+          - entity: input_boolean.warmwasser_pv_boost
+            name: PV-Boost
+          - entity: input_number.warmwasser_mindesttemperatur
+            name: Mindesttemperatur
+          - entity: input_number.warmwasser_preisgrenze
+            name: Preisgrenze
+
+  # 5. Verläufe
+  - type: grid
+    cards:
+      - type: heading
+        heading: Verlauf 24 h
+        icon: mdi:chart-line
+      - type: custom:mini-graph-card
+        name: Vorlauf / Rücklauf
+        icon: mdi:thermometer-water
+        hours_to_show: 24
+        points_per_hour: 6
+        line_width: 2
+        hour24: true
+        show: { fill: false, labels: true, legend: true }
+        entities:
+          - { entity: sensor.espaltherma_outlet_water_temp, name: Vorlauf, color: "#E24B4A" }
+          - { entity: sensor.espaltherma_inlet_water_temp, name: Rücklauf, color: "#378ADD" }
+          - { entity: sensor.espaltherma_lw_setpoint_main, name: Vorlauf-Soll, color: "#F09595" }
+        grid_options: { columns: full, rows: auto }
+      - type: custom:mini-graph-card
+        name: Leistung Wärmepumpe
+        icon: mdi:lightning-bolt
+        hours_to_show: 24
+        points_per_hour: 4
+        line_width: 2
+        hour24: true
+        show: { fill: fade, labels: true }
+        entities:
+          - { entity: sensor.rotex_leistung, name: Leistung, color: "#4CAF50" }
+        grid_options: { columns: full, rows: auto }
+      - type: custom:mini-graph-card
+        name: Außentemperatur eigener Fühler / Rotex (berechnet)
+        icon: mdi:thermometer-lines
+        hours_to_show: 24
+        points_per_hour: 4
+        line_width: 2
+        hour24: true
+        smoothing: false
+        decimals: 1
+        show: { fill: false, labels: true, legend: true }
+        entities:
+          - { entity: sensor.rotex_aussentemperatur, name: Eigener Fühler, color: "#378ADD" }
+          - { entity: sensor.rotex_aussentemperatur_berechnet, name: Rotex, color: "#E8A33D" }
+        grid_options: { columns: full, rows: auto }

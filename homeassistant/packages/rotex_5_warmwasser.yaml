@@ -1,0 +1,270 @@
+# ============================================================================
+#  Paket 5: Warmwasser steuern (Zeitfenster, PV-Überschuss, Strompreis)
+#  Voraussetzung: Zusatzplatine EKRP1HB(AA) / Sol-Pac, Rotex-Parameter C-00 = 0 und ein Schaltaktor am Solar-Eingang (docs/06)
+#  Aktor EIN = Wärmepumpe lädt KEIN Warmwasser, Aktor AUS = normaler Betrieb
+#  Außerdem Paket 4 (notify.rotex_meldung) für die PV-Meldungen.
+# ============================================================================
+
+schedule:
+  warmwasser:
+    name: "Warmwasser"
+    icon: mdi:shower-head
+    monday: &fenster
+      - from: "13:00:00"
+        to: "20:00:00"
+    tuesday: *fenster
+    wednesday: *fenster
+    thursday: *fenster
+    friday: *fenster
+    saturday: *fenster
+    sunday: *fenster
+
+input_number:
+  warmwasser_mindesttemperatur:
+    name: "Warmwasser Mindesttemperatur"
+    min: 30
+    max: 45
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-alert
+  warmwasser_preisgrenze:
+    name: "Warmwasser Preisgrenze"
+    min: 0
+    max: 1
+    step: 0.01
+    mode: box
+    unit_of_measurement: "EUR/kWh"
+    icon: mdi:currency-eur
+
+input_boolean:
+  warmwasser_freigabe_manuell:
+    name: "Warmwasser Freigabe manuell"
+    icon: mdi:bathtub
+  warmwasser_pv_boost:
+    name: "Warmwasser PV-Boost"
+    icon: mdi:solar-power
+
+switch:
+  # Gleicher Name für alle: hier den echten Aktor eintragen
+  - platform: group
+    name: "Rotex Warmwasser-Sperre"
+    unique_id: rotex_warmwasser_sperre
+    entities:
+      - switch.MEIN_AKTOR_WARMWASSER # <-- ANPASSEN
+
+template:
+  - binary_sensor:
+      # an = Rotex darf Warmwasser laden
+      - name: "Rotex Warmwasser Freigabe"
+        unique_id: rotex_warmwasser_freigabe
+        state: >
+          {% set e = 'sensor.espaltherma_dhw_tank_temp' %}
+          {% set t = states(e) | float(none) %}
+          {# Fühler ausgefallen: erst nach 30 min freigeben, sonst startet jeder HA-Neustart eine Ladung #}
+          {% set ausfall = t is none and (states[e] is none or (now() - states[e].last_changed).total_seconds() > 1800) %}
+          {% set p = states('sensor.rotex_strompreis') | float(none) %}
+          {{ is_state('schedule.warmwasser', 'on')
+             or is_state('input_boolean.warmwasser_pv_boost', 'on')
+             or is_state('input_boolean.warmwasser_freigabe_manuell', 'on')
+             or is_state('binary_sensor.rotex_warmwasserbereitung', 'on')
+             or is_state('binary_sensor.rotex_heizstab_lauft', 'on')
+             or ausfall
+             or (t is not none and t < states('input_number.warmwasser_mindesttemperatur') | float(38))
+             or (p is not none and p < states('input_number.warmwasser_preisgrenze') | float(0)) }}
+
+  - sensor:
+      # PV-Leistung minus Hausverbrauch OHNE Wärmepumpe, in Watt
+      - name: "Rotex PV-Überschuss"
+        unique_id: rotex_pv_uberschuss
+        unit_of_measurement: "W"
+        device_class: power
+        state_class: measurement
+        availability: "{{ states('sensor.MEINE_PV_leistung') | is_number and states('sensor.MEIN_HAUSVERBRAUCH_ohne_wp') | is_number }}" # <-- ANPASSEN
+        state: "{{ (states('sensor.MEINE_PV_leistung') | float(0) - states('sensor.MEIN_HAUSVERBRAUCH_ohne_wp') | float(0)) | round(0) }}" # <-- ANPASSEN
+
+sensor:
+  - platform: filter
+    name: "Rotex PV-Überschuss 5 min"
+    unique_id: rotex_pv_uberschuss_5_min
+    entity_id: sensor.rotex_pv_uberschuss
+    filters:
+      - filter: time_simple_moving_average
+        window_size: "00:05"
+        precision: 0
+
+binary_sensor:
+  # an ab 1200 W, aus unter 400 W
+  - platform: threshold
+    name: "Rotex PV-Überschuss nutzbar"
+    entity_id: sensor.rotex_pv_uberschuss_5_min
+    upper: 800
+    hysteresis: 400
+
+automation:
+  - id: rotex_warmwasser_sperre
+    alias: "Rotex Warmwasser-Sperre"
+    description: "Schaltet den Aktor am Solar-Eingang passend zur Freigabe. Aktor EIN = gesperrt."
+    mode: queued
+    max: 5
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.rotex_warmwasser_freigabe
+        to: ["on", "off"]
+      - trigger: state
+        entity_id: switch.rotex_warmwasser_sperre
+        to: ["on", "off"]
+        for: "00:01:00"
+      # Aktor nach Stromausfall oder Neustart wieder da: sofort abgleichen
+      - trigger: state
+        entity_id: switch.rotex_warmwasser_sperre
+        from: "unavailable"
+        to: ["on", "off"]
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/10"
+      - trigger: state
+        entity_id: binary_sensor.rotex_warmwasserbereitung
+        to: "off"
+        for: "00:03:00"
+        id: ladung_fertig
+    actions:
+      - if:
+          - condition: trigger
+            id: ladung_fertig
+          - condition: state
+            entity_id: input_boolean.warmwasser_freigabe_manuell
+            state: "on"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.warmwasser_freigabe_manuell
+      - choose:
+          - alias: "Freigabe: Sperre aus"
+            conditions:
+              - condition: state
+                entity_id: binary_sensor.rotex_warmwasser_freigabe
+                state: "on"
+              - condition: state
+                entity_id: switch.rotex_warmwasser_sperre
+                state: "on"
+            sequence:
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.rotex_warmwasser_sperre
+          - alias: "Keine Freigabe: Sperre an"
+            conditions:
+              - condition: state
+                entity_id: binary_sensor.rotex_warmwasser_freigabe
+                state: "off"
+              - condition: state
+                entity_id: switch.rotex_warmwasser_sperre
+                state: "off"
+            sequence:
+              - action: switch.turn_on
+                target:
+                  entity_id: switch.rotex_warmwasser_sperre
+
+  - id: rotex_warmwasser_pv_boost
+    alias: "Rotex Warmwasser PV-Boost"
+    description: "Gibt Warmwasser außerhalb des Zeitfensters frei, wenn genug PV-Überschuss da ist."
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.rotex_pv_uberschuss_nutzbar
+        to: "on"
+        for: "00:10:00"
+        id: start
+      - trigger: time_pattern
+        minutes: "/5"
+        id: start
+      - trigger: state
+        entity_id: binary_sensor.rotex_warmwasserbereitung
+        to: "off"
+        for: "00:03:00"
+        id: ende_geladen
+      - trigger: state
+        entity_id: input_boolean.warmwasser_pv_boost
+        to: "on"
+        for: "00:15:00"
+        id: ende_nicht_gestartet
+      - trigger: state
+        entity_id: input_boolean.warmwasser_pv_boost
+        to: "on"
+        for: "01:45:00"
+        id: ende_max
+      - trigger: state
+        entity_id: binary_sensor.rotex_heizstab_lauft
+        to: "on"
+        id: ende_heizstab
+    actions:
+      - choose:
+          - alias: "Boost starten"
+            conditions:
+              - condition: trigger
+                id: start
+              - condition: state
+                entity_id: input_boolean.warmwasser_pv_boost
+                state: "off"
+                for: "00:30:00"
+              - condition: time
+                after: "07:00:00"
+                before: "17:00:00"
+              - condition: state
+                entity_id: binary_sensor.rotex_pv_uberschuss_nutzbar
+                state: "on"
+                for: "00:10:00"
+              # Muss knapp UNTER dem Startpunkt der Rotex liegen: Sollwert 45 minus 6-00 (2 K) = 43 °C
+              - condition: numeric_state
+                entity_id: sensor.espaltherma_dhw_tank_temp
+                below: 42.5
+              - condition: state
+                entity_id: schedule.warmwasser
+                state: "off"
+              # Optional mit Hausspeicher:
+              # - condition: numeric_state
+              #   entity_id: sensor.MEIN_HAUSSPEICHER_ladestand
+              #   above: 69.5
+              - alias: "Zeitfenster beginnt nicht in den nächsten 60 min"
+                condition: template
+                value_template: "{% set ne = state_attr('schedule.warmwasser', 'next_event') %}{{ ne is none or (as_datetime(ne) - now()).total_seconds() > 3600 }}"
+            sequence:
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.warmwasser_pv_boost
+              - action: notify.rotex_meldung
+                data:
+                  title: "☀️ PV-Boost Warmwasser"
+                  message: "Warmwasser wird mit PV geladen: Speicher {{ states('sensor.espaltherma_dhw_tank_temp') | float(0) | round(1) }} °C, Überschuss {{ states('sensor.rotex_pv_uberschuss_5_min') | int(0) }} W."
+                  data:
+                    tag: ww_pv_boost
+          - alias: "Boost beenden"
+            conditions:
+              - condition: state
+                entity_id: input_boolean.warmwasser_pv_boost
+                state: "on"
+              - condition: or
+                conditions:
+                  - condition: trigger
+                    id: [ende_geladen, ende_max, ende_heizstab]
+                  - condition: and
+                    conditions:
+                      - condition: trigger
+                        id: ende_nicht_gestartet
+                      - condition: state
+                        entity_id: binary_sensor.rotex_warmwasserbereitung
+                        state: "off"
+            sequence:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.warmwasser_pv_boost
+              - action: notify.rotex_meldung
+                data:
+                  title: "PV-Boost beendet"
+                  message: >-
+                    {{ {'ende_geladen': 'Warmwasser geladen', 'ende_max': 'Maximale Dauer erreicht', 'ende_heizstab': 'Heizstab hat sich zugeschaltet, Boost gestoppt', 'ende_nicht_gestartet': 'Rotex hat nicht innerhalb von 15 min gestartet'}[trigger.id] }}:
+                    Speicher {{ states('sensor.espaltherma_dhw_tank_temp') | float(0) | round(1) }} °C.
+                  data:
+                    tag: ww_pv_boost

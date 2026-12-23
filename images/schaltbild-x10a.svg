@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" font-family="Arial,Helvetica,sans-serif"><rect width="1000" height="400" fill="#fff"/><text x="24" y="34" font-size="20" font-weight="700" fill="#111">X10A (8-polig) → Pegelwandler → ESP32</text>
+<rect x="40" y="70" width="190" height="270" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="2" /><text x="135.0" y="94" text-anchor="middle" font-size="16" font-weight="700" fill="#111">Rotex A1P</text>
+<text x="135.0" y="112" text-anchor="middle" font-size="12.5" fill="#475569">Stecker X10A</text>
+<rect x="400" y="70" width="200" height="270" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="2" /><text x="500.0" y="94" text-anchor="middle" font-size="16" font-weight="700" fill="#111">Pegelwandler</text>
+<text x="500.0" y="112" text-anchor="middle" font-size="12.5" fill="#475569">BSS138, 5 V ↔ 3,3 V</text>
+<rect x="770" y="70" width="190" height="270" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="2" /><text x="865.0" y="94" text-anchor="middle" font-size="16" font-weight="700" fill="#111">ESP32 DevKit</text>
+<text x="865.0" y="112" text-anchor="middle" font-size="12.5" fill="#475569">eigenes USB-Netzteil</text>
+<path d="M230 150 L400 150" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round"/>
+<path d="M600 150 L770 150" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="230" cy="150" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="218" y="155" text-anchor="end" font-size="14" fill="#111">Pin 1  +5 V</text>
+<circle cx="400" cy="150" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="412" y="155" text-anchor="start" font-size="14" fill="#111">HV</text>
+<circle cx="600" cy="150" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="588" y="155" text-anchor="end" font-size="14" fill="#111">LV</text>
+<circle cx="770" cy="150" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="782" y="155" text-anchor="start" font-size="14" fill="#111">3V3</text>
+<path d="M230 195 L400 195" fill="none" stroke="#c2410c" stroke-width="3" stroke-linejoin="round"/>
+<path d="M600 195 L770 195" fill="none" stroke="#c2410c" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="230" cy="195" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="218" y="200" text-anchor="end" font-size="14" fill="#111">Pin 3  RX</text>
+<circle cx="400" cy="195" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="412" y="200" text-anchor="start" font-size="14" fill="#111">HV1</text>
+<circle cx="600" cy="195" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="588" y="200" text-anchor="end" font-size="14" fill="#111">LV1</text>
+<circle cx="770" cy="195" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="782" y="200" text-anchor="start" font-size="14" fill="#111">GPIO 16 (TX)</text>
+<path d="M230 240 L400 240" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round"/>
+<path d="M600 240 L770 240" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="230" cy="240" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="218" y="245" text-anchor="end" font-size="14" fill="#111">Pin 4  TX</text>
+<circle cx="400" cy="240" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="412" y="245" text-anchor="start" font-size="14" fill="#111">HV2</text>
+<circle cx="600" cy="240" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="588" y="245" text-anchor="end" font-size="14" fill="#111">LV2</text>
+<circle cx="770" cy="240" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="782" y="245" text-anchor="start" font-size="14" fill="#111">GPIO 17 (RX)</text>
+<path d="M230 300 L400 300" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round"/>
+<path d="M600 300 L770 300" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="230" cy="300" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="218" y="305" text-anchor="end" font-size="14" fill="#111">Pin 8  GND</text>
+<circle cx="400" cy="300" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="412" y="305" text-anchor="start" font-size="14" fill="#111">GND</text>
+<circle cx="600" cy="300" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="588" y="305" text-anchor="end" font-size="14" fill="#111">GND</text>
+<circle cx="770" cy="300" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><text x="782" y="305" text-anchor="start" font-size="14" fill="#111">GND</text>
+<text x="24" y="376" text-anchor="start" font-size="13" fill="#475569" >Pin 1 liegt an der Dreieck-Markierung. Keine Werte? In der ESPAltherma-Oberfläche RX und TX tauschen, nicht am Stecker umlöten.</text>
+</svg>

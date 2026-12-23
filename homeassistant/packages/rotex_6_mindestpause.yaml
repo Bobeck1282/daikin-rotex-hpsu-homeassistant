@@ -1,0 +1,86 @@
+# ============================================================================
+#  Paket 6: Mindestpause gegen Takten
+#  Voraussetzung: potentialfreier Schaltaktor am EVU-Kontakt der Rotex (docs/07), Pakete 0 und 1
+#  Aktor EIN = Rotex gesperrt (EVU-Sperre), Aktor AUS = Rotex frei. Vorher am Gerät testen!
+#
+#  Vereinfachte Fassung: sperrt nur für die Mindestpause.
+# ============================================================================
+
+timer:
+  rotex_mindestpause:
+    name: "Rotex Mindestpause"
+    duration: "00:45:00"
+    restore: true
+    icon: mdi:timer-pause
+
+switch:
+  - platform: group
+    name: "Rotex EVU-Sperre"
+    unique_id: rotex_evu_sperre
+    entities:
+      - switch.MEIN_AKTOR_EVU # <-- ANPASSEN
+
+automation:
+  - id: rotex_mindestpause_nach_heizstopp
+    alias: "Rotex Mindestpause nach Heizstopp"
+    description: "Startet nach einem Heizlauf 45 min Pause. Nicht nach Warmwasser, nicht beim Abtauen, nicht unter -3 °C."
+    mode: single
+    triggers:
+      # 2 min: Beim Abtauen steht der Verdichter nur ca. 1 min
+      - trigger: state
+        entity_id: binary_sensor.rotex_verdichter_lauft
+        from: "on"
+        to: "off"
+        for: "00:02:00"
+    conditions:
+      # 5 min (länger als der Auslöser), sonst startet nach jeder Warmwasserladung eine Pause
+      - condition: state
+        entity_id: binary_sensor.rotex_warmwasserbereitung
+        state: "off"
+        for: "00:05:00"
+      - condition: state
+        entity_id: binary_sensor.rotex_heizstab_lauft
+        state: "off"
+      - condition: numeric_state
+        entity_id: sensor.rotex_aussentemperatur
+        above: -3
+    actions:
+      - action: timer.start
+        target:
+          entity_id: timer.rotex_mindestpause
+
+  - id: rotex_mindestpause_evu_sperre
+    alias: "Rotex Mindestpause – EVU-Sperre schalten"
+    description: "Sperrt die Rotex, solange der Timer läuft. Abgleich alle 5 min, damit sie nie versehentlich gesperrt bleibt."
+    mode: queued
+    max: 5
+    triggers:
+      - trigger: state
+        entity_id: timer.rotex_mindestpause
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/5"
+    actions:
+      - if:
+          - condition: state
+            entity_id: timer.rotex_mindestpause
+            state: "active"
+        then:
+          - if:
+              - condition: state
+                entity_id: switch.rotex_evu_sperre
+                state: "off"
+            then:
+              - action: switch.turn_on
+                target:
+                  entity_id: switch.rotex_evu_sperre
+        else:
+          - if:
+              - condition: state
+                entity_id: switch.rotex_evu_sperre
+                state: "on"
+            then:
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.rotex_evu_sperre

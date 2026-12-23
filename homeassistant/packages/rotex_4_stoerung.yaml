@@ -1,0 +1,73 @@
+# ============================================================================
+#  Paket 4: Störungsmeldung aufs Handy
+#  Voraussetzung: ESPAltherma (sensor.espaltherma_error_code) und die Home-Assistant-App auf dem Handy
+# ============================================================================
+
+notify:
+  - platform: group
+    name: rotex_meldung
+    services:
+      - action: mobile_app_MEIN_HANDY # <-- ANPASSEN (ohne "notify." davor)
+
+automation:
+  - id: rotex_storung_push_meldung
+    alias: "Rotex Störung – Push-Meldung"
+    description: "Meldet Fehlercodes der Rotex, das Ende der Störung und wenn 30 min keine Werte kommen."
+    mode: queued
+    max: 5
+    triggers:
+      - trigger: state
+        entity_id: sensor.espaltherma_error_code
+        not_to: ["0", "unknown", "unavailable"]
+        for: "00:00:30"
+        id: stoerung
+      - trigger: state
+        entity_id: sensor.espaltherma_error_code
+        not_from: ["unknown", "unavailable"]
+        to: "0"
+        id: behoben
+      - trigger: state
+        entity_id: sensor.espaltherma_error_code
+        to: "unavailable"
+        for: "00:30:00"
+        id: offline
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: stoerung
+            sequence:
+              - action: notify.rotex_meldung
+                data:
+                  title: "⚠ Rotex Störung {{ trigger.to_state.state }}"
+                  message: >-
+                    {% set c = trigger.to_state.state %}
+                    {% set t = {'7H': 'Durchfluss zu gering (Durchflusssensor, Luft, Pumpe prüfen)', '80': 'Rücklauffühler', '81': 'Vorlauffühler', 'E3': 'Hochdruck', 'E4': 'Niederdruck', 'U4': 'Kommunikation Innen-/Außengerät', 'A1': 'Hauptplatine', 'HC': 'Speicherfühler'} %}
+                    Fehlercode {{ c }}{{ ' – ' ~ t[c] if c in t else '' }} seit {{ now().strftime('%H:%M') }} Uhr. Die Wärmepumpe heizt vermutlich nicht. Am Bedienteil prüfen.
+                  data:
+                    tag: rotex_stoerung
+                    priority: high
+                    ttl: 0
+          - conditions:
+              - condition: trigger
+                id: behoben
+              - alias: "Nicht beim ersten Wert nach dem Start von Home Assistant"
+                condition: template
+                value_template: "{{ trigger.from_state is not none }}"
+            sequence:
+              - action: notify.rotex_meldung
+                data:
+                  title: "✅ Rotex wieder in Ordnung"
+                  message: "Fehler {{ trigger.from_state.state }} ist seit {{ now().strftime('%H:%M') }} Uhr weg."
+                  data:
+                    tag: rotex_stoerung
+          - conditions:
+              - condition: trigger
+                id: offline
+            sequence:
+              - action: notify.rotex_meldung
+                data:
+                  title: "Rotex: keine Daten"
+                  message: "ESPAltherma liefert seit 30 min keine Werte (Rotex stromlos oder ESP offline). Störungen werden so lange nicht gemeldet."
+                  data:
+                    tag: rotex_stoerung

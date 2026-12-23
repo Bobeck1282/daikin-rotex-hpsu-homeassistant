@@ -1,0 +1,93 @@
+# ============================================================================
+#  Paket 1: Betrieb – Verdichter, Heizstab, Starts, Laufzeit, Spreizung
+#  Voraussetzung: rotex_0_zuordnung.yaml
+# ============================================================================
+
+template:
+  - binary_sensor:
+      # Verdichter läuft: mehr als 250 W. Bei > 5 kW läuft der Heizstab, seine 9 kW werden abgezogen.
+      # Werte prüfen: Leistung im Standby (nur Pumpe/Regelung) und mit Heizstab ablesen.
+      - name: "Rotex Verdichter läuft"
+        unique_id: rotex_verdichter_lauft
+        device_class: running
+        availability: "{{ has_value('sensor.rotex_leistung') }}"
+        state: >
+          {% set heizstab = 9000 %}
+          {% set p = states('sensor.rotex_leistung') | float(0) %}
+          {{ (p - heizstab if p > 5000 else p) > 250 }}
+
+      # Heizstab / Reserveheizer: Die Wärmepumpe allein bleibt unter 4 kW.
+      # Achtung: Ein kleiner Reserveheizer (3 kW) bei schwach laufendem Verdichter kann unter der Schwelle bleiben.
+      - name: "Rotex Heizstab läuft"
+        unique_id: rotex_heizstab_lauft
+        device_class: running
+        availability: "{{ has_value('sensor.rotex_leistung') }}"
+        state: "{{ states('sensor.rotex_leistung') | float(0) > 4000 }}"
+
+      # Für die Startzählung: Abtauen (ca. 1 min aus, 2 min an, 1 min aus) ist kein echter Start.
+      - name: "Rotex Verdichter läuft ohne Abtauen"
+        unique_id: rotex_verdichter_lauft_ohne_abtauen
+        device_class: running
+        delay_off: "00:02:00"
+        availability: "{{ has_value('binary_sensor.rotex_verdichter_lauft') }}"
+        state: "{{ is_state('binary_sensor.rotex_verdichter_lauft', 'on') }}"
+
+  - sensor:
+      - name: "Rotex Spreizung"
+        unique_id: rotex_spreizung
+        unit_of_measurement: "K"
+        state_class: measurement
+        availability: "{{ has_value('sensor.espaltherma_outlet_water_temp') and has_value('sensor.espaltherma_inlet_water_temp') }}"
+        state: "{{ (states('sensor.espaltherma_outlet_water_temp') | float(0) - states('sensor.espaltherma_inlet_water_temp') | float(0)) | round(2) }}"
+
+      # Welche Außentemperatur nimmt die Rotex an? Rückrechnung aus dem Vorlauf-Soll und deiner Heizkurve.
+      # Grob (Soll kommt nur in ganzen Grad), aber gut, um einen zu warm sitzenden Außenfühler zu erkennen.
+      - name: "Rotex Außentemperatur berechnet"
+        unique_id: rotex_aussentemperatur_berechnet
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        state: >
+          {% set t_kalt = -10 %}{# 1-00 niedrigste Außentemperatur #}
+          {% set t_warm = 18 %}{# 1-01 höchste Außentemperatur #}
+          {% set vl_kalt = 40 %}{# 1-02 Vorlauf bei 1-00 #}
+          {% set vl_warm = 29 %}{# 1-03 Vorlauf bei 1-01 #}
+          {% set verschiebung = -4 %}{# Parallelverschiebung am Bedienteil #}
+          {% set vl_min = 25 %}{# 9-01 kleinster Vorlauf #}
+          {% set soll = states('sensor.espaltherma_lw_setpoint_main') | float(none) %}
+          {% if soll is none or soll <= vl_min %}{{ none }}
+          {% else %}{{ (t_kalt + (vl_kalt + verschiebung - soll) * (t_warm - t_kalt) / (vl_kalt - vl_warm)) | round(1) }}{% endif %}
+
+sensor:
+  - platform: history_stats
+    name: "Rotex Verdichterstarts heute"
+    unique_id: rotex_verdichterstarts_heute
+    entity_id: binary_sensor.rotex_verdichter_lauft_ohne_abtauen
+    state: "on"
+    type: count
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+
+  - platform: history_stats
+    name: "Rotex Verdichterstarts letzte Stunde"
+    unique_id: rotex_verdichterstarts_letzte_stunde
+    entity_id: binary_sensor.rotex_verdichter_lauft_ohne_abtauen
+    state: "on"
+    type: count
+    end: "{{ now() }}"
+    duration: "01:00:00"
+
+  - platform: history_stats
+    name: "Rotex Verdichterlaufzeit heute"
+    unique_id: rotex_verdichterlaufzeit_heute
+    entity_id: binary_sensor.rotex_verdichter_lauft
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+
+utility_meter:
+  rotex_strom_heute:
+    name: "Rotex Strom heute"
+    source: sensor.rotex_stromzahler
+    cycle: daily
